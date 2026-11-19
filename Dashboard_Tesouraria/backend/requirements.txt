@@ -1,0 +1,17 @@
+flask>=3.0,<4.0
+flask-cors>=4.0,<5.0
+sqlalchemy>=2.0,<3.0
+pyodbc>=5.0,<6.0
+python-dotenv>=1.0,<2.0
+
+# Integração com o cnab_converter (integrations/cnab_converter.py) —
+# o pacote logic/ dele usa pandas; openpyxl não é usado diretamente por
+# nós, mas o ConfigLoader do cnab_converter importa módulos que esperam
+# ambas instaladas no mesmo ambiente.
+pandas>=2.0,<3.0
+openpyxl>=3.1,<4.0
+
+# Servidor de produção (atrás do IIS via proxy reverso — ver
+# web.config e serve_waitress.py). Não usar o servidor de
+# desenvolvimento do Flask (app.run) em produção.
+waitress>=3.0,<4.0

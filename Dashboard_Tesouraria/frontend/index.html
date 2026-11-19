@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GETES — Painel de Controle da Tesouraria</title>
+  <meta name="description" content="Painel de controle da Tesouraria — pagamentos, recebimentos, aplicações e indicadores analíticos da GETES/Funpresp-Jud.">
+  <link rel="icon" type="image/png" href="visual/Icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+
+<body>
+
+  <div class="topbar">
+    <div class="topbar-brand">
+      <button id="btn-toggle-sidebar" class="btn-toggle-sidebar" aria-label="Retrair/Abrir menu">
+        <img src="visual/menu.png" alt="Menu" />
+      </button>
+      <img src="visual/Icon.png" alt="Funpresp" class="brand-funpresp-logo" />
+      <div class="brand-logo">GETES<span>-Tesouraria</span></div>
+      <div class="brand-divider"></div>
+      <div class="brand-sub">Painel de Controle da Tesouraria</div>
+    </div>
+    <div class="topbar-right">
+      <a class="btn btn-outline" href="https://autosei.funprespjud.com.br:8081/" target="_blank" rel="noopener noreferrer">
+        AutoSEI
+      </a>
+      <span class="topbar-date" id="topbar-date"></span>
+    </div>
+  </div>
+
+  <div class="layout">
+
+    <aside class="sidebar">
+      <div class="sidebar-section">Principal</div>
+
+      <button class="nav-item" id="nav-indicadores" onclick="showPage('indicadores', this)">
+        <span style="display:flex;align-items:center;gap:8px;">
+          Indicadores
+        </span>
+      </button>
+
+      <div class="sidebar-section">Financeiro</div>
+      <button class="nav-item active" onclick="showPage('pagamentos', this)">Pagamentos</button>
+      <button class="nav-item" onclick="showPage('aplicacoes', this)">Aplicações</button>
+      <button class="nav-item" id="nav-recebimentos" onclick="showPage('recebimentos', this)">Recebimentos</button>
+
+      <div class="sidebar-footer">
+        <div class="user-name">Usuário do sistema</div>
+        <div class="user-role">Tesouraria</div>
+      </div>
+    </aside>
+
+    <main class="main">
+
+      <div id="page-indicadores" class="page">
+        <div class="page-header">
+          <div>
+            <div class="page-title">Indicadores</div>
+            <div class="page-sub">Visão analítica da Tesouraria</div>
+          </div>
+        </div>
+
+        <div class="ind-filters">
+          <label class="filter-field">
+            <span>Data início</span>
+            <input type="text" id="ind-filtro-inicio" class="campo-data-filtro" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off">
+          </label>
+          <label class="filter-field">
+            <span>Data fim</span>
+            <input type="text" id="ind-filtro-fim" class="campo-data-filtro" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off">
+          </label>
+          <label class="filter-field">
+            <span>Documento contábil</span>
+            <input type="text" id="ind-filtro-doc" placeholder="Buscar...">
+          </label>
+          <button class="btn btn-primary ind-filter-btn" onclick="carregarIndicadores()">Filtrar</button>
+        </div>
+
+        <div class="g4" style="margin-bottom:14px;">
+          <div class="kpi">
+            <div class="kpi-lbl">
+              <svg class="kpi-icon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+              Total de Pagamentos
+            </div>
+            <div class="kpi-val" id="ind-kpi-pagamentos">—</div>
+            <div class="kpi-delta"><span class="tag tag-neu">Programados + Liquidados</span></div>
+          </div>
+          <div class="kpi t-teal">
+            <div class="kpi-lbl">
+              <svg class="kpi-icon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+              Total de Recebimentos
+            </div>
+            <div class="kpi-val" id="ind-kpi-recebimentos">—</div>
+            <div class="kpi-delta"><span class="tag tag-neu">Arrecadações liquidadas</span></div>
+          </div>
+          <div class="kpi t-amber">
+            <div class="kpi-lbl">
+              <svg class="kpi-icon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+              Total de Aplicações
+            </div>
+            <div class="kpi-val" id="ind-kpi-aplicacoes">—</div>
+            <div class="kpi-delta"><span class="tag tag-neu">Transferências BTG</span></div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-lbl">Saldo</div>
+            <div class="kpi-val" id="ind-kpi-saldo">—</div>
+            <div class="kpi-delta"><span class="tag tag-neu">Rec − Pag − Apl</span></div>
+          </div>
+        </div>
+
+        <div class="ind-g2">
+          <div class="ind-chart-card">
+            <div class="ind-chart-title">Evolução Financeira</div>
+            <div class="ind-chart-sub">Pagamentos, recebimentos e aplicações por mês</div>
+            <div class="ind-chart-wrap tall" id="ind-chart-evolucao">
+              <canvas></canvas>
+            </div>
+          </div>
+          <div class="ind-chart-card">
+            <div class="ind-chart-title">Pagamentos por Perfil</div>
+            <div class="ind-chart-sub">Total por plano de investimento</div>
+            <div class="ind-chart-wrap tall" id="ind-chart-perfil">
+              <canvas></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="ind-g2">
+          <div class="ind-chart-card">
+            <div class="ind-chart-title">Pagamentos por Natureza</div>
+            <div class="ind-chart-sub">Agrupado pelos principais grupos de despesa</div>
+            <div class="ind-chart-wrap tall" id="ind-chart-natureza">
+              <canvas></canvas>
+            </div>
+          </div>
+          <div class="ind-chart-card">
+            <div class="ind-chart-title">Pagamentos por Documento Contábil</div>
+            <div class="ind-chart-sub">BOLETO, TED, TRANSFERÊNCIA e demais</div>
+            <div class="ind-chart-wrap tall" id="ind-chart-documento">
+              <canvas></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="ind-g2" style="margin-bottom:0;">
+          <div class="ind-chart-card">
+            <div class="ind-chart-title">Aplicações por Perfil</div>
+            <div class="ind-chart-sub">Transferências para fundos BTG por plano</div>
+            <div class="ind-chart-wrap" id="ind-chart-aplicacoes">
+              <canvas></canvas>
+            </div>
+          </div>
+          <div class="ind-chart-card">
+            <div class="ind-chart-title">Recebimentos por Tipo</div>
+            <div class="ind-chart-sub">Contribuições, carregamento e portabilidade</div>
+            <div class="ind-chart-wrap" id="ind-chart-recebimentos">
+              <canvas></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="page-pagamentos" class="page active">
+        <div class="page-header">
+          <div>
+            <div class="page-title">Pagamentos</div>
+            <div class="page-sub">Programados, liquidados e base para geração de CNAB</div>
+          </div>
+        </div>
+
+        <div class="tabs">
+          <button class="tab active" id="pag-tab-programados" onclick="mudarAbaPagamentos('programados')">Programados</button>
+          <button class="tab" id="pag-tab-liquidados" onclick="mudarAbaPagamentos('liquidados')">Liquidados</button>
+          <button class="tab" id="pag-tab-arquivo-txt" onclick="mudarAbaPagamentos('arquivo-txt')">Arquivo TXT</button>
+          <button class="tab" id="pag-tab-resgates" onclick="mudarAbaPagamentos('resgates')">Resgates</button>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Filtros</div>
+            </div>
+            <div class="filters-actions">
+              <button class="btn btn-outline" id="pag-btn-excel" onclick="baixarExcelPagamentos()">Baixar Excel</button>
+              <button class="btn btn-outline" id="pag-btn-filtrar" onclick="aplicarFiltrosPagamentos()">Filtrar</button>
+              <button class="btn btn-outline" id="pag-btn-limpar" onclick="limparFiltrosPagamentos()" style="display:none">Limpar filtros</button>
+            </div>
+          </div>
+          <div id="pag-aviso-excel" class="hint-msg export-status" role="status" aria-live="polite" style="display:none"></div>
+
+          <div class="filters-grid">
+            <label class="filter-field">
+              <span>Data início</span>
+              <input type="text" id="pag-filtro-inicio" class="campo-data-filtro" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off">
+            </label>
+            <label class="filter-field">
+              <span>Data fim</span>
+              <input type="text" id="pag-filtro-fim" class="campo-data-filtro" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off">
+            </label>
+            <label class="filter-field filter-wide" id="pag-filtro-doc-wrap">
+              <span>Documento contábil</span>
+              <input type="text" id="pag-filtro-doc" placeholder="Buscar...">
+            </label>
+            <label class="filter-field" id="pag-filtro-status-wrap">
+              <span>Status</span>
+              <select id="pag-filtro-status" onchange="aplicarFiltrosPagamentos()">
+                <option value="">Todos</option>
+                <option value="2">Autorizado</option>
+                <option value="1">Não Autorizado</option>
+              </select>
+            </label>
+          </div>
+
+          <div id="pag-filtro-perfis-wrap" class="filter-field" style="margin-top:10px">
+            <span>Perfis</span>
+            <div id="pag-filtro-perfis" class="checkbox-group">
+              <label><input type="checkbox" value="2" onchange="aplicarFiltrosPagamentos()"> PGA</label>
+              <label><input type="checkbox" value="3" onchange="aplicarFiltrosPagamentos()"> Reserva</label>
+              <label><input type="checkbox" value="4" onchange="aplicarFiltrosPagamentos()"> FCBE</label>
+              <label><input type="checkbox" value="5" onchange="aplicarFiltrosPagamentos()"> Horizonte 40</label>
+              <label><input type="checkbox" value="6" onchange="aplicarFiltrosPagamentos()"> Horizonte 50</label>
+              <label><input type="checkbox" value="7" onchange="aplicarFiltrosPagamentos()"> Protegido</label>
+              <label><input type="checkbox" value="8" onchange="aplicarFiltrosPagamentos()"> Horizonte 40 Passivo</label>
+              <label><input type="checkbox" value="9" onchange="aplicarFiltrosPagamentos()"> Horizonte 50 Passivo</label>
+            </div>
+          </div>
+
+          <div id="pag-aviso-arquivo-txt" class="hint-msg" style="display:none">
+            Base para geração de CNAB (pagamentos programados). Classificação BOLETO/TED/TRANSF
+            é automática, a partir do documento contábil e do código de barras de cada linha.
+          </div>
+
+          <div id="pag-resgates-data-execucao" class="resgates-data-execucao" style="display:none">
+            <label class="filter-field">
+              <span>Data do Resgate</span>
+              <input type="text" id="pag-resgates-data-exec" class="campo-data-filtro" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" required title="Informe a data do resgate antes de exportar o Excel">
+            </label>
+          </div>
+
+          <div id="pag-adicao-heading" class="resgates-section-heading" style="display:none">
+            <div class="card-title">Adicionar resgate manual</div>
+            <div class="card-sub">Inclua um lançamento na prévia antes de exportar.</div>
+          </div>
+          <div id="pag-adicao-manual" class="resgates-data-execucao" style="display:none">
+            <label class="filter-field">
+              <span>Data</span>
+              <input type="text" id="pag-adicao-data" class="campo-data-filtro" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" required>
+            </label>
+            <label class="filter-field">
+              <span>Perfil</span>
+              <select id="pag-adicao-perfil">
+                <option value="PGA">PGA</option>
+                <option value="RESERVA">Reserva</option>
+                <option value="FCBE">FCBE</option>
+                <option value="HORIZONTE 40">Horizonte 40</option>
+                <option value="HORIZONTE 50">Horizonte 50</option>
+                <option value="PROTEGIDO">Protegido</option>
+                <option value="HORIZONTE 40 PASSIVO">Horizonte 40 Passivo</option>
+                <option value="HORIZONTE 50 PASSIVO">Horizonte 50 Passivo</option>
+              </select>
+            </label>
+            <label class="filter-field">
+              <span>Banco</span>
+              <select id="pag-adicao-banco">
+                <option value="Banco do Brasil">Banco do Brasil</option>
+                <option value="BTG Pactual">BTG Pactual</option>
+              </select>
+            </label>
+            <label class="filter-field">
+              <span>Valor a adicionar</span>
+              <input type="text" id="pag-adicao-valor" class="campo-valor-contingencia" inputmode="decimal" placeholder="00,00">
+            </label>
+            <label class="filter-field">
+              <span>Descrição</span>
+              <input type="text" id="pag-adicao-descricao" maxlength="120" placeholder="Descrição do resgate">
+            </label>
+            <button class="btn btn-outline" type="button" onclick="adicionarLinhaPagamento()">Adicionar valor</button>
+            <button class="btn btn-outline" id="pag-desfazer-exclusao" type="button" onclick="desfazerExclusaoPagamento()" disabled>Desfazer exclusão</button>
+          </div>
+
+          <div id="pag-listagem-heading" class="resgates-section-heading resgates-listagem-heading" style="display:none">
+            <div class="card-title">Lançamentos</div>
+            <div class="card-sub">Confira os valores que serão considerados no resgate.</div>
+          </div>
+
+          <div id="pag-selection-bar" class="selection-bar">
+            <span id="pag-selection-count">0 selecionado(s)</span>
+            <label style="display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--slate);">
+              Data pagamento
+              <input type="date" id="pag-data-pagamento" title="Opcional — se vazio, usa o vencimento de cada linha">
+            </label>
+            <button class="btn btn-primary" id="pag-btn-gerar-cnab" onclick="gerarCnab()">
+              Gerar CNAB
+            </button>
+          </div>
+
+          <div id="pag-table">
+            <div class="state-msg">Carregando...</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="page-aplicacoes" class="page">
+        <div class="page-header">
+          <div>
+            <div class="page-title">Aplicações</div>
+            <div class="page-sub">Transferências para fundos BTG</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Filtros</div>
+            </div>
+            <div class="filters-actions">
+              <button class="btn btn-outline" id="apl-btn-excel" onclick="baixarExcelAplicacoes()">Exportar Excel (Aplicações)</button>
+              <button class="btn btn-outline" id="apl-btn-selecionar-todos" onclick="alternarSelecaoTodasAplicacoes()">Selecionar tudo</button>
+              <button class="btn btn-outline" onclick="aplicarFiltrosAplicacoes()">Filtrar</button>
+            </div>
+          </div>
+
+          <div class="filters-grid">
+            <label class="filter-field">
+              <span>Data início</span>
+              <input type="text" id="apl-filtro-inicio" class="campo-data-filtro" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off">
+            </label>
+            <label class="filter-field">
+              <span>Data fim</span>
+              <input type="text" id="apl-filtro-fim" class="campo-data-filtro" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off">
+            </label>
+            <label class="filter-field">
+              <span>Data da exportação (opcional)</span>
+              <input type="date" id="apl-data-exec" title="Substitui a DATA no Excel">
+            </label>
+          </div>
+          <div id="apl-aviso-excel" class="hint-msg export-status" role="status" aria-live="polite" style="display:none"></div>
+          <div id="apl-aviso-sem-fundos" class="hint-msg" style="display:none">
+            Não consegui carregar a lista de fundos configurados no cnab_converter — a geração
+            de CNAB de aplicações vai falhar até isso ser resolvido (ver logs do backend).
+          </div>
+
+          <div id="apl-selection-bar" class="selection-bar" style="display:flex">
+            <span id="apl-selection-count">0 selecionado(s)</span>
+            <label style="display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--slate);">
+              Data da aplicação
+              <input type="date" id="apl-data-pagamento" title="Opcional — se vazio, usa a data de hoje">
+            </label>
+            <button class="btn btn-primary" id="apl-btn-gerar-cnab" onclick="gerarCnabAplicacoes()" disabled>
+              Gerar CNAB
+            </button>
+          </div>
+
+          <div id="apl-table">
+            <div class="state-msg">Carregando...</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="page-recebimentos" class="page">
+        <div class="page-header">
+          <div>
+            <div class="page-title">Recebimentos</div>
+            <div class="page-sub">Boletos e identificados manualmente, e depósitos a classificar</div>
+          </div>
+        </div>
+
+        <div class="tabs">
+          <button class="tab active" id="rec-tab-boletos" onclick="mudarAbaRecebimentos('boletos')">Boletos e Identificados Manualmente</button>
+          <button class="tab" id="rec-tab-depositos" onclick="mudarAbaRecebimentos('depositos')">Depósitos a Classificar</button>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Filtros</div>
+            </div>
+            <div class="filters-actions">
+              <button class="btn btn-outline" onclick="aplicarFiltrosRecebimentos()">Filtrar</button>
+            </div>
+          </div>
+
+          <div class="filters-grid">
+            <label class="filter-field">
+              <span>Data início</span>
+              <input type="text" id="rec-filtro-inicio" class="campo-data-filtro" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off">
+            </label>
+            <label class="filter-field">
+              <span>Data fim</span>
+              <input type="text" id="rec-filtro-fim" class="campo-data-filtro" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off">
+            </label>
+            <label class="filter-field" id="rec-filtro-tipo-wrap">
+              <span>Tipo de recebimento</span>
+              <select id="rec-filtro-tipo">
+                <option value="">Todos</option>
+                <option value="MANUAL">Manual</option>
+                <option value="AUTOMÁTICO">Automático</option>
+              </select>
+            </label>
+          </div>
+
+          <div id="rec-filtro-perfis-wrap" class="filter-field" style="margin-top:10px">
+            <span>Perfis</span>
+            <div id="rec-filtro-perfis" class="checkbox-group">
+              <label><input type="checkbox" value="PGA" onchange="aplicarFiltrosRecebimentos()"> PGA</label>
+              <label><input type="checkbox" value="RESERVA" onchange="aplicarFiltrosRecebimentos()"> Reserva</label>
+              <label><input type="checkbox" value="FCBE" onchange="aplicarFiltrosRecebimentos()"> FCBE</label>
+              <label><input type="checkbox" value="HORIZONTE 40" onchange="aplicarFiltrosRecebimentos()"> Horizonte 40</label>
+              <label><input type="checkbox" value="HORIZONTE 50" onchange="aplicarFiltrosRecebimentos()"> Horizonte 50</label>
+              <label><input type="checkbox" value="PROTEGIDO" onchange="aplicarFiltrosRecebimentos()"> Protegido</label>
+              <label><input type="checkbox" value="HORIZONTE 40 PASSIVO" onchange="aplicarFiltrosRecebimentos()"> Horizonte 40 Passivo</label>
+              <label><input type="checkbox" value="HORIZONTE 50 PASSIVO" onchange="aplicarFiltrosRecebimentos()"> Horizonte 50 Passivo</label>
+            </div>
+          </div>
+
+          <div id="rec-aviso-datas" class="hint-msg" style="display:none">
+            Informe data início e data fim para carregar Boletos e Identificados Manualmente.
+          </div>
+
+          <div id="rec-resumo-pga-plano" class="summary-chips" style="display:none"></div>
+          <div id="rec-graficos" class="graficos-mini-row" style="display:none">
+            <div class="grafico-mini-card">
+              <div class="grafico-mini-title">Por tipo</div>
+              <div id="rec-grafico-tipo"></div>
+            </div>
+            <div class="grafico-mini-card">
+              <div class="grafico-mini-title">Por perfil</div>
+              <div id="rec-grafico-perfil"></div>
+            </div>
+          </div>
+
+          <div id="rec-table">
+            <div class="state-msg">Carregando...</div>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script src="js/indicadores.js"></script>
+  <script src="js/app.js"></script>
+</body>
+
+</html>
