@@ -49,7 +49,7 @@ def listar_aplicacoes():
     return jsonify(resultado), 200
 
 
-@aplicacoes_bp.route("/exportar-excel", methods=["GET"])
+@aplicacoes_bp.route("/exportar-excel", methods=["GET", "POST"])
 def exportar_excel_route():
     """
     GET /api/aplicacoes/exportar-excel?data_inicio=&data_fim=
@@ -69,10 +69,17 @@ def exportar_excel_route():
     )
 
     try:
+        preview = None
+        if request.method == "POST":
+            body = request.get_json(silent=True) or {}
+            preview = body.get("preview")
+            if not isinstance(preview, dict) or not isinstance(preview.get("data"), list):
+                return jsonify({"erro": "Pré-visualização inválida."}), 400
         conteudo = exportar_excel(
             data_inicio=data_inicio,
             data_fim=data_fim,
             data_execucao=data_execucao,
+            resultado=preview,
         )
         from datetime import date, datetime
         data_nome = date.today()

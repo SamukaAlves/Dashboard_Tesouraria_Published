@@ -517,7 +517,21 @@ def _pivotar_pagamentos_por_perfil(
                 "af": row.get("NR_SEQUENCIAL_MOV"),
                 "dt_vencimento": _formatar_data(row.get(coluna_data_row)),
                 "dt_competencia": _formatar_data(row.get("DT_COMPETENCIA")),
+                "dt_cadastro": _formatar_data(row.get("DT_CADASTRO")),
+                "dt_documento": _formatar_data(row.get("DT_DOCUMENTO")),
+                "dt_validacao": _formatar_data(row.get("DT_VALIDACAO")),
+                "dt_cancelamento": _formatar_data(row.get("DT_CANCELAMENTO")),
+                "id_usuario_valid": row.get("ID_USUARIO_VALID"),
+                "assinante_1": row.get("ID_ASSINANTE_1"),
+                "assinante_2": row.get("ID_ASSINANTE_2"),
+                "assinante_3": row.get("ID_ASSINANTE_3"),
+                "dt_validacao_2": _formatar_data(row.get("DT_VALIDACAO_2")),
+                "dt_validacao_3": _formatar_data(row.get("DT_VALIDACAO_3")),
+                "ic_origem": row.get("IC_ORIGEM"),
+                "ic_manual": row.get("IC_MANUAL"),
+                "nm_inf_contabil": row.get("NM_INF_CONTABIL"),
                 "contraparte": row.get("CONTRAPARTE"),
+                "natureza": row.get("NM_NATUREZA"),
                 "nr_doc_contabil": row.get("NR_DOC_CONTABIL"),
                 "legenda": row.get("LEGENDA"),
                 "banco": _derivar_banco_origem(
@@ -707,6 +721,7 @@ def get_resgates(
     data_fim: str | None = None,
     status: list[int] | None = None,
     perfis: list[int] | None = None,
+    banco: str | None = None,
 ) -> dict[str, Any]:
     """Adapta a resposta de Programados para a tabela de Resgates.
 
@@ -728,6 +743,31 @@ def get_resgates(
     for linha in resultado["data"]:
         linha["BANCO"] = linha.get("banco", "BANCO DO BRASIL")
         linha["LEGENDA"] = linha.get("legenda")
+    if banco:
+        banco_normalizado = banco.strip().upper()
+        resultado["data"] = [
+            linha for linha in resultado["data"]
+            if str(linha.get("BANCO") or "").strip().upper() == banco_normalizado
+        ]
+        resultado["perfis"] = _PERFIS_RESGATES_ORDEM.copy()
+        resultado["totais"] = {
+            "total_registros": len(resultado["data"]),
+            "total_liquido": _formatar_valor(sum(
+                _formatar_valor(linha.get("vl_liquido_total"))
+                for linha in resultado["data"]
+            )),
+            "total_bruto": _formatar_valor(sum(
+                _formatar_valor(linha.get("vl_bruto_total"))
+                for linha in resultado["data"]
+            )),
+        }
+        resultado["totais_por_perfil"] = {
+            perfil: _formatar_valor(sum(
+                _formatar_valor(linha.get(perfil))
+                for linha in resultado["data"]
+            ))
+            for perfil in resultado["perfis"]
+        }
     return resultado
 
 
@@ -737,6 +777,7 @@ def exportar_excel_resgates(
     data_execucao: str | None = None,
     status: list[int] | None = None,
     perfis: list[int] | None = None,
+    banco: str | None = None,
     resultado: dict[str, Any] | None = None,
 ) -> tuple[bytes, str]:
     """
@@ -776,9 +817,16 @@ def exportar_excel_resgates(
             data_fim=data_fim,
             status=status,
             perfis=perfis,
+            banco=banco,
         )
     linhas = resultado["data"]
     perfis = resultado["perfis"]
+    if banco:
+        banco_normalizado = banco.strip().upper()
+        linhas = [
+            linha for linha in linhas
+            if str(linha.get("BANCO") or linha.get("banco") or "").strip().upper() == banco_normalizado
+        ]
     data_override: datetime | None = None
     if data_execucao:
         try:

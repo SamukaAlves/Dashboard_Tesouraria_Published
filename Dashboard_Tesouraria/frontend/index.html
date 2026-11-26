@@ -214,6 +214,14 @@
                 <option value="1">Não Autorizado</option>
               </select>
             </label>
+            <label class="filter-field" id="pag-filtro-banco-wrap" style="display:none">
+              <span>Banco</span>
+              <select id="pag-filtro-banco" onchange="aplicarFiltrosPagamentos()">
+                <option value="">Todos</option>
+                <option value="BANCO DO BRASIL">Banco do Brasil</option>
+                <option value="BTG-PACTUAL">BTG Pactual</option>
+              </select>
+            </label>
           </div>
 
           <div id="pag-filtro-perfis-wrap" class="filter-field" style="margin-top:10px">
@@ -338,6 +346,35 @@
               <span>Data da exportação (opcional)</span>
               <input type="date" id="apl-data-exec" title="Substitui a DATA no Excel">
             </label>
+          </div>
+          <div class="apl-section-heading">
+            <div class="card-title">Adicionar valor manual</div>
+            <div class="card-sub">Inclua um valor na prévia antes de exportar o Excel.</div>
+          </div>
+          <div id="apl-adicao-manual" class="apl-adicao-manual">
+            <label class="filter-field">
+              <span>Data</span>
+              <input type="text" id="apl-adicao-data" class="campo-data-filtro" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" required>
+            </label>
+            <label class="filter-field">
+              <span>Perfil</span>
+              <select id="apl-adicao-perfil">
+                <option value="PGA">PGA</option>
+                <option value="RESERVA">Reserva</option>
+                <option value="FCBE">FCBE</option>
+                <option value="HORIZONTE 40">Horizonte 40</option>
+                <option value="HORIZONTE 50">Horizonte 50</option>
+                <option value="PROTEGIDO">Protegido</option>
+                <option value="HORIZONTE 40 PASSIVO">Horizonte 40 Passivo</option>
+                <option value="HORIZONTE 50 PASSIVO">Horizonte 50 Passivo</option>
+              </select>
+            </label>
+            <label class="filter-field">
+              <span>Valor da aplicação</span>
+              <input type="text" id="apl-adicao-valor" class="campo-valor-contingencia" inputmode="decimal" placeholder="00,00">
+            </label>
+            <button class="btn btn-outline" type="button" onclick="adicionarValorAplicacao()">Adicionar valor</button>
+            <button class="btn btn-outline" type="button" onclick="desfazerAdicaoAplicacao()" id="apl-desfazer-adicao" disabled>Desfazer</button>
           </div>
           <div id="apl-aviso-excel" class="hint-msg export-status" role="status" aria-live="polite" style="display:none"></div>
           <div id="apl-aviso-sem-fundos" class="hint-msg" style="display:none">

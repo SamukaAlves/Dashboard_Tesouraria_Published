@@ -188,8 +188,10 @@ function mudarAbaPagamentos(modo) {
   const mostrarStatus = modo === 'programados' || modo === 'resgates';
   const mostrarPerfil = mostrarStatus || modo === 'arquivo-txt';
   const campoStatus = document.getElementById('pag-filtro-status-wrap');
+  const campoBanco = document.getElementById('pag-filtro-banco-wrap');
   const campoPerfis = document.getElementById('pag-filtro-perfis-wrap');
   if (campoStatus) campoStatus.style.display = mostrarStatus ? '' : 'none';
+  if (campoBanco) campoBanco.style.display = modo === 'resgates' ? '' : 'none';
   if (campoPerfis) campoPerfis.style.display = mostrarPerfil ? '' : 'none';
 
   carregarTabelaPagamentos();
@@ -205,6 +207,7 @@ function lerFiltrosPagamentos() {
     dataFim: obterDataFiltro(document.getElementById('pag-filtro-fim')?.value),
     documentoContabil: document.getElementById('pag-filtro-doc')?.value || '',
     status: document.getElementById('pag-filtro-status')?.value || '',
+    banco: document.getElementById('pag-filtro-banco')?.value || '',
     perfis,
   };
 }
@@ -220,6 +223,8 @@ function limparFiltrosPagamentos() {
   });
   const status = document.getElementById('pag-filtro-status');
   if (status) status.value = '';
+  const banco = document.getElementById('pag-filtro-banco');
+  if (banco) banco.value = '';
   document.querySelectorAll('#pag-filtro-perfis input[type="checkbox"]').forEach((checkbox) => {
     checkbox.checked = false;
   });
@@ -257,6 +262,7 @@ async function baixarExcelPagamentos() {
   // de quando o usuário esteve em Programados.
   if (!ehResgates && filtros.documentoContabil) params.set('documento_contabil', filtros.documentoContabil);
   if (filtros.status) params.set('status', filtros.status);
+  if (ehResgates && filtros.banco) params.set('banco', filtros.banco);
   if (filtros.perfis && filtros.perfis.length) params.set('perfil', filtros.perfis.join(','));
 
   if (ehResgates) {
@@ -435,6 +441,43 @@ function excluirLinhaPagamento(id) {
   redesenharPreviaPagamentos();
 }
 
+function renderDetalheResgate(linha) {
+  const valorOuTraco = (valor) => valor ? escapeHtml(valor) : '—';
+  const manual = String(linha.status_descricao || '').toUpperCase() === 'ADICIONADO';
+  if (manual) {
+    return `
+      <div><span>ORIGEM</span><strong>LANÇAMENTO MANUAL</strong></div>
+      <div><span>LEGENDA</span><strong>${valorOuTraco(linha.LEGENDA ?? linha.legenda)}</strong></div>
+      <div><span>BANCO</span><strong>${valorOuTraco(linha.BANCO ?? linha.banco)}</strong></div>
+    `;
+  }
+  return `
+    <div><span>AF</span><strong>${valorOuTraco(linha.af)}</strong></div>
+    <div><span>ÁREA</span><strong>${valorOuTraco(linha.id_area)}</strong></div>
+    <div><span>CONTRAPARTE</span><strong>${valorOuTraco(linha.contraparte)}</strong></div>
+    <div><span>NATUREZA</span><strong>${valorOuTraco(linha.natureza)}</strong></div>
+    <div><span>PROCESSO / DOCUMENTO</span><strong>${valorOuTraco(linha.nr_doc_contabil)}</strong></div>
+    <div><span>COMPETÊNCIA</span><strong>${valorOuTraco(linha.dt_competencia)}</strong></div>
+    <div><span>DATA DO DOCUMENTO</span><strong>${valorOuTraco(linha.dt_documento)}</strong></div>
+    <div><span>DATA DE CADASTRO</span><strong>${valorOuTraco(linha.dt_cadastro)}</strong></div>
+    <div><span>DATA DA VALIDAÇÃO</span><strong>${valorOuTraco(linha.dt_validacao)}</strong></div>
+    <div><span>DATA DE CANCELAMENTO</span><strong>${valorOuTraco(linha.dt_cancelamento)}</strong></div>
+    <div><span>USUÁRIO VALIDADOR</span><strong>${valorOuTraco(linha.id_usuario_valid)}</strong></div>
+    <div><span>ASSINANTE 1</span><strong>${valorOuTraco(linha.assinante_1)}</strong></div>
+    <div><span>ASSINANTE 2</span><strong>${valorOuTraco(linha.assinante_2)}</strong></div>
+    <div><span>ASSINANTE 3</span><strong>${valorOuTraco(linha.assinante_3)}</strong></div>
+    <div><span>VALIDAÇÃO 2</span><strong>${valorOuTraco(linha.dt_validacao_2)}</strong></div>
+    <div><span>VALIDAÇÃO 3</span><strong>${valorOuTraco(linha.dt_validacao_3)}</strong></div>
+    <div><span>ORIGEM</span><strong>${valorOuTraco(linha.ic_origem)}</strong></div>
+    <div><span>MANUAL</span><strong>${valorOuTraco(linha.ic_manual)}</strong></div>
+  `;
+}
+
+function alternarDetalhesResgate(previewId) {
+  const detalhe = document.getElementById(`resgate-detalhe-${previewId}`);
+  if (detalhe) detalhe.style.display = detalhe.style.display === 'none' ? 'table-row' : 'none';
+}
+
 function desfazerExclusaoPagamento() {
   if (!pagPreview || !pagExclusoes.length) return;
   pagPreview.data.push(pagExclusoes.pop());
@@ -452,15 +495,28 @@ function renderTabelaResgates(resultado) {
     return;
   }
 
-  const linhasHtml = linhas.map((l) => `
-    <tr>
-      <td>${escapeHtml(l.dt_vencimento ?? '')}</td>
-      <td class="resgates-legenda" title="${escapeHtml(l.LEGENDA ?? l.legenda ?? '')}">${escapeHtml(l.LEGENDA ?? l.legenda ?? '')}</td>
-      <td>${renderBancoResgate(l.BANCO ?? l.banco)}</td>
-      ${perfis.map((p) => `<td class="r ${Number(l[p]) < 0 ? 'tbl-negative-red' : ''}">${formatarMoedaOuTraco(l[p])}</td>`).join('')}
-      <td><button class="btn btn-outline" type="button" onclick="excluirLinhaPagamento('${escapeHtml(l._preview_id || '')}')">Excluir</button></td>
-    </tr>
-  `).join('');
+  const linhasHtml = linhas.map((l, indice) => {
+    const previewId = l._preview_id || `original-${indice}`;
+    return `
+      <tr>
+        <td>${escapeHtml(l.dt_vencimento ?? '')}</td>
+        <td class="resgates-legenda" title="${escapeHtml(l.LEGENDA ?? l.legenda ?? '')}">${escapeHtml(l.LEGENDA ?? l.legenda ?? '')}</td>
+        <td>${renderBancoResgate(l.BANCO ?? l.banco)}</td>
+        ${perfis.map((p) => `<td class="r ${Number(l[p]) < 0 ? 'tbl-negative-red' : ''}">${formatarMoedaOuTraco(l[p])}</td>`).join('')}
+        <td>
+          <button class="btn btn-outline" type="button" onclick="alternarDetalhesResgate('${escapeHtml(previewId)}')">Detalhes</button>
+          <button class="btn btn-outline" type="button" onclick="excluirLinhaPagamento('${escapeHtml(previewId)}')">Excluir</button>
+        </td>
+      </tr>
+      <tr id="resgate-detalhe-${escapeHtml(previewId)}" class="resgate-detalhe" style="display:none">
+        <td colspan="${perfis.length + 4}">
+          <div class="resgate-detalhes-grade">
+            ${renderDetalheResgate(l)}
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join('');
 
   const totaisPorPerfil = resultado.totais_por_perfil || {};
   const totalPerfisHtml = perfis.map((p) => `<td class="r tbl-total-value ${Number(totaisPorPerfil[p]) < 0 ? 'tbl-negative-red' : ''}">${formatarMoedaOuTraco(totaisPorPerfil[p])}</td>`).join('');
@@ -642,7 +698,7 @@ async function carregarTabelaPagamentos() {
     if (pagModo === 'arquivo-txt') {
       renderTabelaArquivoTxt(resultado);
     } else if (pagModo === 'resgates') {
-      renderTabelaResgates(resultado);
+      renderTabelaResgates(pagPreview);
     } else {
       renderTabelaPagamentosPadrao(resultado);
     }
@@ -659,6 +715,8 @@ function carregarPaginaPagamentos() {
 let fundosAplicacaoDisponiveis = [];
 const selecaoAplicacoes = new Set(); // dt_vencimento selecionadas
 let aplicacoesRequisicaoAtual = 0;
+let aplPreview = null;
+let aplAdicoes = [];
 
 function lerFiltrosAplicacoes() {
   return {
@@ -688,7 +746,11 @@ async function baixarExcelAplicacoes() {
     const dataExecucao = document.getElementById('apl-data-exec')?.value;
     if (dataExecucao) params.set('data_execucao', dataExecucao);
 
-    const resposta = await fetch(`/api/aplicacoes/exportar-excel?${params.toString()}`);
+    const resposta = await fetch(`/api/aplicacoes/exportar-excel?${params.toString()}`, aplPreview ? {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ preview: aplPreview }),
+    } : undefined);
     if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
 
     const disposition = resposta.headers.get('Content-Disposition') || '';
@@ -724,9 +786,9 @@ function celulaAplicacao(linha, perfil) {
 
 function renderTabelaAplicacoes(resultado) {
   const container = document.getElementById('apl-table');
-  const linhas = resultado.data || [];
-  const perfis = resultado.perfis || [];
-  const totaisPorPerfil = resultado.totais_por_perfil || {};
+  const linhas = aplPreview?.data || resultado.data || [];
+  const perfis = aplPreview?.perfis || resultado.perfis || [];
+  const totaisPorPerfil = aplPreview?.totais_por_perfil || resultado.totais_por_perfil || {};
   fundosAplicacaoDisponiveis = resultado.fundos || [];
 
   selecaoAplicacoes.clear();
@@ -853,11 +915,22 @@ async function carregarTabelaAplicacoes() {
   const numeroRequisicao = ++aplicacoesRequisicaoAtual;
   container.innerHTML = '<div class="state-msg">Carregando...</div>';
   atualizarBarraSelecaoAplicacoes();
+  aplPreview = null;
+  aplAdicoes = [];
+  const desfazer = document.getElementById('apl-desfazer-adicao');
+  if (desfazer) desfazer.disabled = true;
 
   try {
     const filtros = lerFiltrosAplicacoes();
     const resultado = await Api.getAplicacoes(filtros);
     if (numeroRequisicao !== aplicacoesRequisicaoAtual) return;
+    aplPreview = {
+      ...resultado,
+      data: (resultado.data || []).map((linha) => ({ ...linha })),
+    };
+    if (resultado.perfis?.length) {
+      aplPreview.totais_por_perfil = { ...(resultado.totais_por_perfil || {}) };
+    }
     renderTabelaAplicacoes(resultado);
   } catch (e) {
     if (numeroRequisicao !== aplicacoesRequisicaoAtual) return;
@@ -868,6 +941,72 @@ async function carregarTabelaAplicacoes() {
 
 function carregarPaginaAplicacoes() {
   carregarTabelaAplicacoes();
+}
+
+function adicionarValorAplicacao() {
+  if (!aplPreview) return;
+  const dataTexto = document.getElementById('apl-adicao-data')?.value;
+  const data = dataTexto ? obterDataFiltro(dataTexto) : '';
+  const perfil = document.getElementById('apl-adicao-perfil')?.value || '';
+  const valor = parsearValorMoeda(document.getElementById('apl-adicao-valor')?.value);
+  if (!data || !perfil || valor <= 0) {
+    alert('Informe data, perfil e valor da aplicação.');
+    return;
+  }
+
+  const dtVencimento = data.split('-').reverse().join('/');
+  let linha = aplPreview.data.find((item) => item.dt_vencimento === dtVencimento);
+  if (!linha) {
+    linha = { dt_vencimento: dtVencimento, vl_total: 0 };
+    aplPreview.data.push(linha);
+  }
+  linha[perfil] = (Number(linha[perfil]) || 0) + valor;
+  linha.vl_total = (Number(linha.vl_total) || 0) + valor;
+  if (!aplPreview.perfis.includes(perfil)) aplPreview.perfis.push(perfil);
+  const ordemAplicacoes = [
+    'PGA', 'RESERVA', 'FCBE', 'HORIZONTE 40', 'HORIZONTE 50',
+    'PROTEGIDO', 'HORIZONTE 40 PASSIVO', 'HORIZONTE 50 PASSIVO',
+  ];
+  aplPreview.perfis.sort((a, b) => ordemAplicacoes.indexOf(a) - ordemAplicacoes.indexOf(b));
+  aplPreview.totais_por_perfil = aplPreview.totais_por_perfil || {};
+  aplPreview.totais_por_perfil[perfil] =
+    (Number(aplPreview.totais_por_perfil[perfil]) || 0) + valor;
+
+  aplPreview.data.sort((a, b) =>
+    datetimeAplicacao(a.dt_vencimento) - datetimeAplicacao(b.dt_vencimento)
+  );
+  aplAdicoes.push({ dtVencimento, perfil, valor });
+  document.getElementById('apl-adicao-valor').value = '';
+  const desfazer = document.getElementById('apl-desfazer-adicao');
+  if (desfazer) desfazer.disabled = false;
+  renderTabelaAplicacoes(aplPreview);
+}
+
+function datetimeAplicacao(valor) {
+  const partes = String(valor || '').split('/');
+  if (partes.length !== 3) return 0;
+  return new Date(Number(partes[2]), Number(partes[1]) - 1, Number(partes[0])).getTime();
+}
+
+function desfazerAdicaoAplicacao() {
+  if (!aplPreview || !aplAdicoes.length) return;
+  const adicao = aplAdicoes.pop();
+  const linha = aplPreview.data.find((item) => item.dt_vencimento === adicao.dtVencimento);
+  if (linha) {
+    linha[adicao.perfil] = (Number(linha[adicao.perfil]) || 0) - adicao.valor;
+    linha.vl_total = (Number(linha.vl_total) || 0) - adicao.valor;
+    if (Math.abs(Number(linha[adicao.perfil]) || 0) < 0.0001) delete linha[adicao.perfil];
+    if (Object.keys(linha).every((chave) =>
+      chave === 'dt_vencimento' || chave === 'vl_total' || Number(linha[chave]) === 0
+    )) {
+      aplPreview.data.splice(aplPreview.data.indexOf(linha), 1);
+    }
+  }
+  aplPreview.totais_por_perfil[adicao.perfil] =
+    (Number(aplPreview.totais_por_perfil[adicao.perfil]) || 0) - adicao.valor;
+  const desfazer = document.getElementById('apl-desfazer-adicao');
+  if (desfazer) desfazer.disabled = aplAdicoes.length === 0;
+  renderTabelaAplicacoes(aplPreview);
 }
 
 let recModo = 'boletos';

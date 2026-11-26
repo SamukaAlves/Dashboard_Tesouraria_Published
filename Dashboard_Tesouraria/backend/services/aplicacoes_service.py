@@ -126,6 +126,7 @@ def exportar_excel(
     data_inicio: str | None = None,
     data_fim: str | None = None,
     data_execucao: str | None = None,
+    resultado: dict[str, Any] | None = None,
 ) -> bytes:
     """
     Gera o .xlsx de Aplicações — reaproveita get_aplicacoes() (mesma
@@ -152,7 +153,8 @@ def exportar_excel(
     from openpyxl.styles import Alignment, Font, PatternFill
     from openpyxl.utils import get_column_letter
 
-    resultado = get_aplicacoes(data_inicio=data_inicio, data_fim=data_fim)
+    if resultado is None:
+        resultado = get_aplicacoes(data_inicio=data_inicio, data_fim=data_fim)
     linhas = resultado["data"]
     perfis = resultado["perfis"]
     totais_por_perfil = resultado["totais_por_perfil"]

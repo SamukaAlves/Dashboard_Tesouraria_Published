@@ -51,6 +51,7 @@ const Api = {
       data_fim: filtros.dataFim,
       documento_contabil: filtros.documentoContabil,
       status: filtros.status,
+      banco: filtros.banco,
       perfil: (filtros.perfis && filtros.perfis.length) ? filtros.perfis.join(',') : undefined,
     });
   },
@@ -76,6 +77,7 @@ const Api = {
       data_inicio: filtros.dataInicio,
       data_fim: filtros.dataFim,
       status: filtros.status,
+      banco: filtros.banco,
       perfil: (filtros.perfis && filtros.perfis.length) ? filtros.perfis.join(',') : undefined,
     });
   },

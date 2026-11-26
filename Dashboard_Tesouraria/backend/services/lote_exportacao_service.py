@@ -26,19 +26,30 @@ assinatura pública (proximo_nome_arquivo) não muda.
 from __future__ import annotations
 
 import logging
+import os
 import re
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
+import sqlite3
+import threading
 
 from config.paths import PASTA_EXCEL_MOVIMENTACOES
 
 logger = logging.getLogger(__name__)
 
 _PADRAO_ARQUIVO = re.compile(r"^(\d{2})_([A-Z])_(\d{8})\.xlsx$", re.IGNORECASE)
+_LOCK_PROCESSO = threading.Lock()
 
 
 def _pasta_lotes() -> Path:
     return Path(PASTA_EXCEL_MOVIMENTACOES)
+
+
+def _caminho_estado_lotes() -> Path:
+    configurado = os.getenv("GETESDASH_LOTES_STATE_DIR")
+    if configurado:
+        return Path(configurado)
+    return Path(__file__).resolve().parent.parent / "data"
 
 
 def _sequenciais_do_dia(tipo: str, data_arquivo: date) -> list[int]:
@@ -74,9 +85,52 @@ def proximo_nome_arquivo(tipo: str, data_arquivo: date | None = None) -> str:
     data_arquivo = data_arquivo or date.today()
     tipo = tipo.upper()
 
-    existentes = _sequenciais_do_dia(tipo, data_arquivo)
-    proximo = (max(existentes) + 1) if existentes else 1
+    pasta_estado = _caminho_estado_lotes()
+    pasta_estado.mkdir(parents=True, exist_ok=True)
+    banco_estado = pasta_estado / "getesdash_lotes.sqlite3"
+    chave_data = data_arquivo.strftime("%Y%m%d")
+
+    with _LOCK_PROCESSO:
+        conexao = sqlite3.connect(str(banco_estado), timeout=30)
+        try:
+            conexao.execute("PRAGMA journal_mode=WAL")
+            conexao.execute("PRAGMA busy_timeout=30000")
+            conexao.execute(
+                """
+                CREATE TABLE IF NOT EXISTS lotes_reservados (
+                    tipo TEXT NOT NULL,
+                    data_lote TEXT NOT NULL,
+                    ultimo_sequencial INTEGER NOT NULL,
+                    atualizado_em TEXT NOT NULL,
+                    PRIMARY KEY (tipo, data_lote)
+                )
+                """
+            )
+            conexao.execute("BEGIN IMMEDIATE")
+            linha = conexao.execute(
+                "SELECT ultimo_sequencial FROM lotes_reservados WHERE tipo=? AND data_lote=?",
+                (tipo, chave_data),
+            ).fetchone()
+            ultimo = int(linha[0]) if linha else 0
+            if linha is None:
+                existentes = _sequenciais_do_dia(tipo, data_arquivo)
+                ultimo = max(existentes, default=0)
+            proximo = ultimo + 1
+            agora = datetime.now().isoformat(timespec="seconds")
+            conexao.execute(
+                """
+                INSERT INTO lotes_reservados (tipo, data_lote, ultimo_sequencial, atualizado_em)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(tipo, data_lote)
+                DO UPDATE SET ultimo_sequencial=excluded.ultimo_sequencial,
+                              atualizado_em=excluded.atualizado_em
+                """,
+                (tipo, chave_data, proximo, agora),
+            )
+            conexao.commit()
+        finally:
+            conexao.close()
 
     nome = f"{proximo:02d}_{tipo}_{data_arquivo.strftime('%d%m%Y')}.xlsx"
-    logger.info("Próximo lote de exportação: %s (existentes: %s)", nome, existentes)
+    logger.info("Lote reservado com sequencial persistente: %s", nome)
     return nome

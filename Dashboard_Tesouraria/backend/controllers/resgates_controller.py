@@ -64,6 +64,7 @@ def listar_resgates():
     data_inicio = request.args.get("data_inicio")
     data_fim = request.args.get("data_fim")
     status, perfis = _ler_status_e_perfis()
+    banco = request.args.get("banco")
 
     logger.info(
         "GET /api/resgates — data_inicio=%s, data_fim=%s, status=%s, perfis=%s",
@@ -78,6 +79,7 @@ def listar_resgates():
         data_fim=data_fim,
         status=status,
         perfis=perfis,
+        banco=banco,
     )
 
     elapsed = round((time.perf_counter() - inicio) * 1000, 2)
@@ -134,6 +136,7 @@ def exportar_excel_route():
             data_execucao=data_execucao,
             status=status,
             perfis=perfis,
+            banco=banco,
             resultado=preview,
         )
         os.makedirs(PASTA_EXCEL_MOVIMENTACOES, exist_ok=True)
